@@ -123,7 +123,7 @@ fun SignInGate(activity: Activity, model: SignInModel = viewModel(), content: @C
                 } else if(!otp) {
                     Row(Modifier.padding(vertical=24.dp),verticalAlignment=Alignment.CenterVertically) {
                         HorizontalDivider(Modifier.weight(1f),color=Color(0xFFE5DFE6))
-                        Label("or",14,secondary,500,Modifier.padding(horizontal=16.dp))
+                        Label("or",Modifier.padding(horizontal=16.dp),14,secondary,500)
                         HorizontalDivider(Modifier.weight(1f),color=Color(0xFFE5DFE6))
                     }
                     OutlinedButton(onClick={

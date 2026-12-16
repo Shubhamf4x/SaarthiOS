@@ -1,5 +1,6 @@
 package `in`.saarthi.driver
 
+import androidx.core.content.edit
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -40,7 +41,7 @@ fun DriverTheme(book: Book,content: @Composable ()->Unit) {
 private fun Option(icon: ImageVector,name: String,action: ()->Unit) {
     Across(Modifier.clickable(onClick=action).padding(horizontal=14.dp,vertical=14.dp)) {
         Icon(icon,null,tint=accent)
-        Label(name,15,ink,600,Modifier.weight(1f).padding(horizontal=12.dp))
+        Label(name,Modifier.weight(1f).padding(horizontal=12.dp),15,ink,600)
         Icon(Icons.Rounded.ChevronRight,null,tint=muted)
     }
 }
@@ -53,7 +54,7 @@ fun AccountOptions(account: String,connections: ()->Unit) {
     val city=book.rows["city"] as? String ?: ""
     Column(Modifier.fillMaxWidth().background(panel,rounded).padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
         Across {
-            Label(name.ifBlank { "Driver profile" },20,ink,700,Modifier.weight(1f))
+            Label(name.ifBlank { "Driver profile" },Modifier.weight(1f),20,ink,700)
             TextButton(onClick={dialog="Edit profile"}) { Label("Edit profile",14,accent,600) }
         }
         Label(account,14,muted)
@@ -78,7 +79,7 @@ fun AccountOptions(account: String,connections: ()->Unit) {
                     Label("Saved on this device for this account. Your sign-in details stay the same.",14,muted)
                 }
                 "Appearance" -> listOf("System","Light","Dark").forEach { mode ->
-                    val select={ book.prefs.edit().putString("theme",mode).apply() }
+                    val select={ book.prefs.edit { putString("theme",mode) } }
                     Across(Modifier.clickable { select() }) {
                         Label(mode,16,ink)
                         RadioButton(selected=(book.rows["theme"] ?: "System")==mode,onClick={select()})
@@ -103,7 +104,7 @@ fun AccountOptions(account: String,connections: ()->Unit) {
         }
     },confirmButton={
         TextButton(onClick={
-            if(dialog=="Edit profile") book.prefs.edit().putString("name",draft.trim()).putString("city",area.trim()).apply()
+            if(dialog=="Edit profile") book.prefs.edit { putString("name",draft.trim()).putString("city",area.trim()) }
             dialog=""
         }) { Label(if(dialog=="Edit profile") "Save" else "Done",15,accent,600) }
     },dismissButton={if(dialog=="Edit profile") TextButton(onClick={dialog=""}) {Label("Cancel",15,muted)}})

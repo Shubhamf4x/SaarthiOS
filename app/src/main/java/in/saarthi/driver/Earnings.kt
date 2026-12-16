@@ -1,5 +1,6 @@
 package `in`.saarthi.driver
 
+import androidx.core.content.edit
 import android.app.DatePickerDialog
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -65,8 +66,8 @@ fun Earnings(book: Book, listening: Boolean, connections: ()->Unit) {
     val enabled=book.rows["detect"]==true
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
         Across {
-            Label("Detect earnings",18,ink,700,Modifier.weight(1f))
-            Switch(checked=enabled,onCheckedChange={book.prefs.edit().putBoolean("detect",it).apply()})
+            Label("Detect earnings",Modifier.weight(1f),18,ink,700)
+            Switch(checked=enabled,onCheckedChange={book.prefs.edit { putBoolean("detect",it) }})
         }
         Label("Save amounts from new completed-trip alerts on this device for review. Only confirmed amounts count. Check each app’s statement for missed trips.",14,muted)
         if(!listening) TextButton(onClick=connections) {Label("Connect driver apps",15,accent,600)}

@@ -1,5 +1,6 @@
 package `in`.saarthi.driver
 
+import androidx.core.content.edit
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.*
@@ -16,7 +17,7 @@ fun paise(input: String): Long? = input.takeIf(moneyInput::matches)
     ?.toBigDecimal()?.movePointRight(2)?.longValueExact()
 fun amountText(value: Long) = value.toBigDecimal().movePointLeft(2).stripTrailingZeros().toPlainString()
 fun cash(value: Long): String {
-    val number = NumberFormat.getNumberInstance(Locale("en","IN"))
+    val number = NumberFormat.getNumberInstance(Locale.forLanguageTag("en-IN"))
     number.minimumFractionDigits = if(value%100==0L) 0 else 2
     return (if(value < 0) "−₹" else "₹") + number.format(kotlin.math.abs(value).toBigDecimal().movePointLeft(2))
 }
@@ -38,9 +39,11 @@ fun SharedPreferences.queue(source: DriverAppInfo, time: Long, amount: Long) {
     val day = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate()
     val token = "seen.${source.name}.$amount"
     if(time <= getLong(token,0L)) return
-    val edit = edit().putLong(token,time+120000L)
-    all.keys.filter { it.startsWith("seen.") && getLong(it,0L)<time }.forEach { edit.remove(it) }
-    edit.putLong("review.$day.${source.name}.$time",amount).apply()
+    edit {
+        putLong(token,time+120000L)
+        all.keys.filter { it.startsWith("seen.") && getLong(it,0L)<time }.forEach { remove(it) }
+        putLong("review.$day.${source.name}.$time",amount)
+    }
 }
 
 const val COST = "cost"
@@ -74,24 +77,25 @@ class Book(val prefs: SharedPreferences) {
     val todayGross by derivedStateOf { day(today).gross }
     fun day(date: LocalDate) = totals(rows,date,date)
     fun saveDay(date: LocalDate, values: Map<String,String>) {
-        val edit=prefs.edit()
-        fields.forEach { field ->
-            val key="day.$date.$field"
-            val text=values.getValue(field)
-            if(text.isBlank()) edit.remove(key) else edit.putLong(key,requireNotNull(paise(text)))
+        prefs.edit {
+            fields.forEach { field ->
+                val key="day.$date.$field"
+                val text=values.getValue(field)
+                if(text.isBlank()) remove(key) else putLong(key,requireNotNull(paise(text)))
+            }
         }
-        edit.apply()
     }
     fun resolve(key: String, add: Boolean) {
         val value=prefs.getLong(key,-1L)
         if(value<=0) return
-        val edit=prefs.edit().remove(key)
-        if(add) {
-            val parts=key.split(".")
-            val target="day.${parts[1]}.${parts[2]}"
-            edit.putLong(target,prefs.getLong(target,0L)+value)
+        prefs.edit {
+            remove(key)
+            if(add) {
+                val parts=key.split(".")
+                val target="day.${parts[1]}.${parts[2]}"
+                putLong(target,prefs.getLong(target,0L)+value)
+            }
         }
-        edit.apply()
     }
 }
 

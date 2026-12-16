@@ -1,6 +1,6 @@
 # SaarthiOS · In development
 
-**Android driver companion · Pre-release 0.8.7**
+**Android driver companion · Pre-release 0.8.8**
 
 SaarthiOS helps a driver compare ride offers from Uber Driver, Ola Driver, Rapido Captain and inDrive on one phone. The app is under active development. Real-world notification formats, timing and earnings detection still need testing with consenting drivers.
 
@@ -15,7 +15,7 @@ The app has no access to a citywide dispatch feed. It cannot see offers shown ex
 
 ## Build from source
 
-Use JDK 17, Android SDK platform 36 and the checked-in Gradle wrapper. The minimum Android version is 8.0 (API 26).
+Use JDK 17, Android SDK platform 37.0 and Build Tools 37.0.0, and the checked-in Gradle wrapper. The minimum Android version is 8.0 (API 26).
 
 1. Clone this repository and open its root in Android Studio. Configure the Android SDK location locally.
 2. Register the Android application `in.saarthi.driver` in a Firebase project you control. Add your signing certificate fingerprints and enable Google sign-in. Run `./gradlew :app:signingReport` to inspect local certificates.

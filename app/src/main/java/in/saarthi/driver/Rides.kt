@@ -1,5 +1,6 @@
 package `in`.saarthi.driver
 
+import androidx.core.content.edit
 import android.content.SharedPreferences
 import kotlin.math.roundToInt
 
@@ -35,7 +36,7 @@ data class Rules(val limit: Int = 2, val minimum: Int = 200, val perKm: Int = 5)
         ride.fare != null && ride.fare >= minimum
 
     fun save(store: SharedPreferences) {
-        store.edit().putInt("limit", limit).putInt("minimum", minimum).putInt("cost", perKm).apply()
+        store.edit { putInt("limit", limit).putInt("minimum", minimum).putInt("cost", perKm) }
     }
 
     companion object {

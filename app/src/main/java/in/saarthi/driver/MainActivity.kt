@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -36,7 +38,7 @@ val rounded = RoundedCornerShape(20.dp)
 val sans = FontFamily(listOf(400,500,600,700).map {
     Font(R.font.google_sans, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it)))
 })
-fun rupees(value: Int) = "₹" + NumberFormat.getIntegerInstance(Locale("en","IN")).format(value)
+fun rupees(value: Int) = "₹" + NumberFormat.getIntegerInstance(Locale.forLanguageTag("en-IN")).format(value)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,7 +71,11 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun Label(value: String, size: Int = 15, color: Color = ink, weight: Int = 500, modifier: Modifier = Modifier) {
+fun Label(value: String, size: Int = 15, color: Color = ink, weight: Int = 500) =
+    Label(value, Modifier, size, color, weight)
+
+@Composable
+fun Label(value: String, modifier: Modifier, size: Int, color: Color, weight: Int) {
     Text(value, modifier = modifier, fontFamily = sans, fontSize = size.sp, lineHeight = (size+5).sp,
         color = color, fontWeight = FontWeight(weight))
 }
@@ -97,7 +103,7 @@ fun DriverApp(account: String, shift: Shift, rules: Rules, signOut: () -> Unit, 
             if(tab==5) IconButton(onClick={tab=previous}) {
                 Icon(Icons.Rounded.ChevronLeft,"Back",tint=white)
             }
-            Label(titles[tab],25,white,700,Modifier.weight(1f))
+            Label(titles[tab],Modifier.weight(1f),25,white,700)
             if (tab == 0) {
                 Row(Modifier.background(white.copy(.16f),CircleShape).padding(horizontal=13.dp,vertical=8.dp),
                     verticalAlignment=Alignment.CenterVertically) {
@@ -110,11 +116,11 @@ fun DriverApp(account: String, shift: Shift, rules: Rules, signOut: () -> Unit, 
         if (tab == 0) {
             Column(Modifier.padding(start=22.dp,end=22.dp,bottom=26.dp)) {
                 Label("Today’s earnings",15,white)
-                Label(book.todayGross?.let(::cash) ?: "—",34,white,700,Modifier.clickable { tab=3 })
+                Label(book.todayGross?.let(::cash) ?: "—",Modifier.clickable { tab=3 },34,white,700)
                 Spacer(Modifier.height(8.dp))
                 Across(Modifier.clip(rounded).background(white.copy(.13f)).clickable { connect() }
                     .padding(horizontal=14.dp,vertical=12.dp)) {
-                    Label(shift.connected.joinToString(" • ").ifEmpty { "Connect driver apps" },14,white,600,Modifier.weight(1f))
+                    Label(shift.connected.joinToString(" • ").ifEmpty { "Connect driver apps" },Modifier.weight(1f),14,white,600)
                     Icon(Icons.Rounded.ChevronRight,"Connected apps",tint=white)
                 }
             }
@@ -163,8 +169,8 @@ private fun RideList(shift: Shift, rules: Rules, home: Boolean, modifier: Modifi
             Across(Modifier.clip(CircleShape).background(gradient).clickable(enabled=home,onClick=seeAll).padding(17.dp)) {
                 Icon(Icons.Rounded.DirectionsCar,null,tint=white)
                 val count = shift.active.size
-                Label(if(count == 1) "1 incoming ride" else "$count incoming rides",16,white,700,Modifier.weight(1f).padding(start=12.dp))
-                if(home) Icon(Icons.Rounded.ArrowForward,"All rides",tint=white)
+                Label(if(count == 1) "1 incoming ride" else "$count incoming rides",Modifier.weight(1f).padding(start=12.dp),16,white,700)
+                if(home) Icon(Icons.AutoMirrored.Rounded.ArrowForward,"All rides",tint=white)
             }
         }
         if(home) item("recommendations") { Label("Recommended rides (${rides.size})",20,ink,700) }
@@ -189,8 +195,8 @@ private fun SortMenu(order: Order, select: (Order) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick={expanded=true}) {
-            Icon(Icons.Rounded.Sort,null)
-            Label(order.label,15,accent,600,Modifier.padding(horizontal=8.dp))
+            Icon(Icons.AutoMirrored.Rounded.Sort,null)
+            Label(order.label,Modifier.padding(horizontal=8.dp),15,accent,600)
             Icon(Icons.Rounded.ExpandMore,null)
         }
         DropdownMenu(expanded,onDismissRequest={expanded=false}) {
@@ -208,7 +214,7 @@ private fun RideCard(ride: Ride, rules: Rules) {
     Column(Modifier.fillMaxWidth().background(panel,rounded).padding(16.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Across {
-            Label(ride.provider,18,ink,700,Modifier.weight(1f))
+            Label(ride.provider,Modifier.weight(1f),18,ink,700)
             Label(ride.fare?.let(::rupees) ?: "Fare unavailable",if(ride.fare==null) 14 else 20,accent,700)
         }
         val details = listOfNotNull(ride.pickup?.let { "$it km pickup" }, ride.distance?.let { "$it km trip" })

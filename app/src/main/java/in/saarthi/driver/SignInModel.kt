@@ -1,5 +1,6 @@
 package `in`.saarthi.driver
 
+import androidx.core.content.edit
 import android.app.Activity
 import android.app.Application
 import android.os.SystemClock
@@ -43,7 +44,7 @@ internal fun android.content.Context.localDriver(): DriverSession? {
     if (!id.startsWith("local-")) return null
     val label = store.getString("label", null) ?: "Driver"
     val masked = if (label.startsWith("+91 ") && label.length == 14) "+91 ••••••" + label.takeLast(4) else label
-    if (masked != label) store.edit().putString("label",masked).apply()
+    if (masked != label) store.edit { putString("label",masked) }
     return DriverSession(id,masked)
 }
 
@@ -72,8 +73,11 @@ class SignInModel(app: Application) : AndroidViewModel(app) {
             val store = app.phoneStore()
             val key = "number-" + java.util.UUID.nameUUIDFromBytes(phone.toByteArray())
             val id = store.getString(key, null)?.takeIf { it.startsWith("local-") } ?: "local-" + java.util.UUID.randomUUID()
-            store.edit().putString(key,id).putString("label","+91 ••••••" + phone.takeLast(4))
-                .putString(LOCAL_SESSION,id).apply()
+            store.edit {
+                putString(key,id)
+                putString("label","+91 ••••••" + phone.takeLast(4))
+                putString(LOCAL_SESSION,id)
+            }
             session = identity()
             phone = ""
             editNumber()
@@ -128,15 +132,17 @@ class SignInModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         auth?.removeAuthStateListener(listener)
-        super.onCleared()
     }
 
     fun signOut() {
         if (BuildConfig.TEST_PHONE) {
-            getApplication<Application>().phoneStore().edit().remove(LOCAL_SESSION).remove("label").apply()
+            getApplication<Application>().phoneStore().edit {
+                remove(LOCAL_SESSION)
+                remove("label")
+            }
         }
         val firebaseSession = auth?.currentUser != null
-        if (firebaseSession) auth?.signOut()
+        if (firebaseSession) auth.signOut()
         editNumber()
         phone = ""
         session = null

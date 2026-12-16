@@ -1,10 +1,11 @@
 package `in`.saarthi.driver
 
+import androidx.core.content.edit
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.widget.Toast
@@ -61,7 +62,7 @@ fun ConnectedDashboard(uid: String, account: String, rules: Rules, signOut: () -
     val shift = remember(available,live) { available.copy(connected = live) }
     DriverApp(account,shift,rules,signOut,save) {
         ConnectionSettings(granted,installed,selected,live,::refresh) { source, enabled ->
-            settings.edit().putBoolean(source.packageId, enabled).apply()
+            settings.edit { putBoolean(source.packageId, enabled) }
             selected = settings.selectedSources()
         }
     }
@@ -106,7 +107,7 @@ private fun ConnectionSettings(
             } else {
                 OutlinedButton(onClick = {
                     val url = "https://play.google.com/store/apps/details?id=${source.packageId}"
-                    context.launchExternal(Intent(Intent.ACTION_VIEW,Uri.parse(url)), "No store or browser available.")
+                    context.launchExternal(Intent(Intent.ACTION_VIEW,url.toUri()), "No store or browser available.")
                 }) { Label("Install",14,accent,600) }
             }
         }

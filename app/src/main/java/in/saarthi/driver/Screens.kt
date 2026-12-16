@@ -45,7 +45,7 @@ fun Preferences(account: String, rules: Rules, save: (Rules)->Unit, signOut: () 
 @Composable
 private fun Stepper(title:String,value:String,number:Int,range:IntRange,step:Int,update:(Int)->Unit) {
     Across {
-        Label(title,15,ink,500,Modifier.weight(1f))
+        Label(title,Modifier.weight(1f),15,ink,500)
         IconButton(onClick={update(number-step)},enabled=number-step in range,
             colors=IconButtonDefaults.iconButtonColors(contentColor=ink,disabledContentColor=muted.copy(alpha=.4f))) {
             Icon(Icons.Rounded.Remove,"Decrease "+title)
