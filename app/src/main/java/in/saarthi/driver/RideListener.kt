@@ -44,18 +44,14 @@ class RideListener : NotificationListenerService() {
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> reload() }
     private fun syncDriver() {
         if (!bound) return
-        val active = FirebaseAuth.getInstance().currentUser?.uid ?: localDriver()?.uid
+        val active = FirebaseAuth.getInstance().currentUser?.uid
         if (active != uid) attach(active)
     }
     private val authListener = FirebaseAuth.AuthStateListener { syncDriver() }
-    private val localListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == LOCAL_SESSION) syncDriver()
-    }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
         bound = true
-        if (BuildConfig.TEST_PHONE) phoneStore().registerOnSharedPreferenceChangeListener(localListener)
         FirebaseAuth.getInstance().addAuthStateListener(authListener)
         syncDriver()
     }
@@ -110,7 +106,10 @@ class RideListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (!bound || sources.none { it.packageId == sbn.packageName }) return
+        if (!bound) return
+        if (DriverAppInfo.entries.none { it.packageId == sbn.packageName }) return
+        syncDriver()
+        if (sources.none { it.packageId == sbn.packageName }) return
         readOffer(sbn,true)
         publish()
     }
@@ -132,7 +131,6 @@ class RideListener : NotificationListenerService() {
         if (!bound) return
         bound = false
         FirebaseAuth.getInstance().removeAuthStateListener(authListener)
-        if (BuildConfig.TEST_PHONE) phoneStore().unregisterOnSharedPreferenceChangeListener(localListener)
         attach(null)
     }
 

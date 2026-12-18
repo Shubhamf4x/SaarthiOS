@@ -39,9 +39,8 @@ fun SignInGate(activity: Activity, model: SignInModel = viewModel(), content: @C
         key(session.uid) { content(session.uid, session.label, model::signOut) }
         return
     }
-    val testing = BuildConfig.TEST_PHONE
-    val otp = if (testing) model.testCodeStep else model.verification != null
-    val phoneEnabled = (testing || model.configured) && !model.busy
+    val otp = model.verification != null
+    val phoneEnabled = model.configured && !model.busy
     val focus = LocalFocusManager.current
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
         model.resumeVerification(activity)
@@ -55,8 +54,7 @@ fun SignInGate(activity: Activity, model: SignInModel = viewModel(), content: @C
     }
     val submit = {
         focus.clearFocus()
-        if (testing) model.continueTest()
-        else if (otp) model.verify() else model.send(activity)
+        if (otp) model.verify() else model.send(activity)
     }
     BackHandler(otp) { if(!model.busy) model.editNumber() }
     BoxWithConstraints(Modifier.fillMaxSize().background(gradient).imePadding()) {
@@ -69,9 +67,9 @@ fun SignInGate(activity: Activity, model: SignInModel = viewModel(), content: @C
                     Label("SaarthiOS",19,white,700)
                 }
                 Spacer(Modifier.height(38.dp))
-                Label(if(!otp) "Welcome back" else if(testing) "Enter OTP" else "Check your phone",32,white,700)
+                Label(if(!otp) "Welcome back" else "Check your phone",32,white,700)
                 Spacer(Modifier.height(6.dp))
-                Label(if(otp && testing) "Enter your six-digit code to sign in." else if(otp) "Enter the six-digit verification code." else "Sign in to your driver account.",16,white,400)
+                Label(if(otp) "Enter the six-digit verification code." else "Sign in to your driver account.",16,white,400)
             }
             Column(Modifier.fillMaxWidth().heightIn(min=(height-175.dp).coerceAtLeast(0.dp))
                 .background(white,RoundedCornerShape(topStart=36.dp,topEnd=36.dp))
@@ -103,24 +101,23 @@ fun SignInGate(activity: Activity, model: SignInModel = viewModel(), content: @C
                 )
                 Spacer(Modifier.height(12.dp))
                 if(model.error.isNotBlank()) Label(model.error,14,berry,600)
-                if (!testing && !model.configured) {
+                if (!model.configured) {
                     Label("Sign-in is unavailable. This build needs a Firebase configuration.",14,berry,600)
-                } else if(!testing && !otp) {
+                } else if(!otp) {
                     Label("Google receives your number for verification and abuse prevention. SMS charges may apply.",13,secondary)
                 }
                 Spacer(Modifier.height(24.dp))
                 Surface(onClick=submit,enabled=phoneEnabled,shape=CircleShape,color=Color.Transparent) {
                     Box(Modifier.fillMaxWidth().background(gradient).heightIn(min=56.dp),contentAlignment=Alignment.Center) {
                         if(model.busy && !model.googlePending) CircularProgressIndicator(Modifier.size(23.dp),color=white,strokeWidth=2.dp)
-                        else if(testing) Label(if(otp) "Sign in" else "Continue",16,white,700)
                         else Label(if(otp) "Verify and sign in" else "Send verification code",16,white,700)
                     }
                 }
-                if(otp && !testing) {
+                if(otp) {
                     TextButton(onClick={model.send(activity)},enabled=model.configured && !model.busy && seconds==0,modifier=Modifier.fillMaxWidth()) {
                         Label(if(seconds>0) "Resend in $seconds s" else "Resend code",15,berry,600)
                     }
-                } else if(!otp) {
+                } else {
                     Row(Modifier.padding(vertical=24.dp),verticalAlignment=Alignment.CenterVertically) {
                         HorizontalDivider(Modifier.weight(1f),color=Color(0xFFE5DFE6))
                         Label("or",Modifier.padding(horizontal=16.dp),14,secondary,500)

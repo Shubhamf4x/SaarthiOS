@@ -39,9 +39,11 @@ private data class Pin(val point: MapPoint, val label: String)
 @Composable
 fun RideMap(rides: List<Ride>, modifier: Modifier, allRides: () -> Unit) {
     val context = LocalContext.current
-    val pins = remember(rides) { rides.mapNotNull { ride ->
-        ride.point?.let { Pin(it,ride.provider + (ride.fare?.let { fare -> " • " + rupees(fare) } ?: "")) }
-    } }
+    val pins = remember(rides) {
+        rides.mapNotNull { ride ->
+            ride.point?.let { Pin(it, ride.provider + (ride.fare?.let { fare -> " • " + rupees(fare) } ?: "")) }
+        }
+    }
     val initial = remember { pins.firstOrNull()?.let { Viewport(it.point,14f) }
         ?: Viewport(MapPoint(22.6,79.0),4f) }
     var target by remember { mutableStateOf(initial, neverEqualPolicy()) }
@@ -74,6 +76,15 @@ fun RideMap(rides: List<Ride>, modifier: Modifier, allRides: () -> Unit) {
                         }
                     }
             } catch (_: SecurityException) { pending = null; message("Location permission unavailable.") }
+        }
+    }
+    LaunchedEffect(pending) {
+        val request = pending ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(15000)
+        if (pending === request) {
+            pending = null
+            request.cancel()
+            message("Location timed out. Check device location and try again.")
         }
     }
     val markers = pins + listOfNotNull(here?.let { Pin(it,"Your approximate location") })
@@ -116,6 +127,7 @@ private fun StreetMap(target: Viewport,revision: Int,pins: List<Pin>) {
     var attempt by remember { mutableIntStateOf(0) }
     var failed by remember(attempt) { mutableStateOf(false) }
     val density = androidx.compose.ui.platform.LocalDensity.current
+    val latestTarget by rememberUpdatedState(target)
     var ready by remember(attempt,lifecycle) { mutableStateOf<MapLibreMap?>(null) }
     key(attempt,lifecycle) {
         val view = remember {
@@ -143,7 +155,7 @@ private fun StreetMap(target: Viewport,revision: Int,pins: List<Pin>) {
             view.getMapAsync { map ->
                 if(active) {
                     map.setMinZoomPreference(2.0)
-                    map.moveCamera(CameraUpdateFactory.newLatLngZoom(target.point.geo(),target.zoom.toDouble()-1))
+                    map.moveCamera(CameraUpdateFactory.newLatLngZoom(latestTarget.point.geo(),latestTarget.zoom.toDouble()-1))
                     map.setStyle("https://tiles.openfreemap.org/styles/liberty") {
                         if(active) { failed=false; ready=map }
                     }
@@ -159,11 +171,11 @@ private fun StreetMap(target: Viewport,revision: Int,pins: List<Pin>) {
         }
         AndroidView(factory={view},modifier=Modifier.fillMaxSize())
         LaunchedEffect(ready,revision) {
-            ready?.moveCamera(CameraUpdateFactory.newLatLngZoom(target.point.geo(),target.zoom.toDouble()-1))
+            if (revision > 0) ready?.animateCamera(CameraUpdateFactory.newLatLngZoom(target.point.geo(),target.zoom.toDouble()-1),350)
         }
         LaunchedEffect(ready,pins) {
             ready?.let { map ->
-                map.clear()
+                if (map.markers.isNotEmpty()) map.clear()
                 pins.forEach { pin -> map.addMarker(MarkerOptions().position(pin.point.geo()).title(pin.label)) }
             }
         }

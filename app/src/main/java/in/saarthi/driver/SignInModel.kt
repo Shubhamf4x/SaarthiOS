@@ -1,6 +1,5 @@
 package `in`.saarthi.driver
 
-import androidx.core.content.edit
 import android.app.Activity
 import android.app.Application
 import android.os.SystemClock
@@ -29,24 +28,9 @@ internal fun mobileDigits(value: String): String {
 internal fun otpDigits(value: String) = value.filter { it in '0'..'9' }.take(6)
 internal fun completeOtp(value: String) = value.length == 6 && value.all { it in '0'..'9' }
 
-internal fun completeMobile(value: String) = value.length == 10 && value.all { it in '0'..'9' }
+internal fun completeMobile(value: String) = value.length == 10 && value.first() in '6'..'9' && value.all { it in '0'..'9' }
 
 data class DriverSession(val uid: String, val label: String)
-
-internal const val LOCAL_SESSION = "active"
-internal fun android.content.Context.phoneStore() =
-    getSharedPreferences("internal-phone", android.content.Context.MODE_PRIVATE)
-
-internal fun android.content.Context.localDriver(): DriverSession? {
-    if (!BuildConfig.TEST_PHONE) return null
-    val store = phoneStore()
-    val id = store.getString(LOCAL_SESSION, null) ?: return null
-    if (!id.startsWith("local-")) return null
-    val label = store.getString("label", null) ?: "Driver"
-    val masked = if (label.startsWith("+91 ") && label.length == 14) "+91 ••••••" + label.takeLast(4) else label
-    if (masked != label) store.edit { putString("label",masked) }
-    return DriverSession(id,masked)
-}
 
 class SignInModel(app: Application) : AndroidViewModel(app) {
     private val auth = FirebaseApp.getApps(app).firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
@@ -55,35 +39,6 @@ class SignInModel(app: Application) : AndroidViewModel(app) {
     val configured get() = auth != null
     var session by mutableStateOf(identity())
         private set
-    var testCodeStep by mutableStateOf(false)
-        private set
-
-    fun continueTest() {
-        if (!BuildConfig.TEST_PHONE || busy || session != null) return
-        error = ""
-        offerAlternate = false
-        if (!completeMobile(phone)) {
-            error = "Enter a 10-digit mobile number."
-        } else if (!testCodeStep) {
-            testCodeStep = true
-        } else if (!completeOtp(code)) {
-            error = "Enter all six digits."
-        } else {
-            val app = getApplication<Application>()
-            val store = app.phoneStore()
-            val key = "number-" + java.util.UUID.nameUUIDFromBytes(phone.toByteArray())
-            val id = store.getString(key, null)?.takeIf { it.startsWith("local-") } ?: "local-" + java.util.UUID.randomUUID()
-            store.edit {
-                putString(key,id)
-                putString("label","+91 ••••••" + phone.takeLast(4))
-                putString(LOCAL_SESSION,id)
-            }
-            session = identity()
-            phone = ""
-            editNumber()
-        }
-    }
-
     var googlePending by mutableStateOf(false)
         private set
     var offerAlternate by mutableStateOf(false)
@@ -103,8 +58,8 @@ class SignInModel(app: Application) : AndroidViewModel(app) {
     private var requestPending = false
 
     private fun identity() = auth?.currentUser?.let {
-        DriverSession(it.uid, it.email ?: it.phoneNumber ?: it.displayName ?: "Driver")
-    } ?: getApplication<Application>().localDriver()
+        DriverSession(it.uid, it.email ?: it.phoneNumber?.let { number -> "••••••" + number.takeLast(4) } ?: it.displayName ?: "Driver")
+    }
 
     private fun syncSession() {
         session = identity()
@@ -116,11 +71,11 @@ class SignInModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun editNumber() {
-        testCodeStep = false
         requestPending = false
         attempt++
         verification = null
         resendToken = null
+        resendAt = 0L
         code = ""
         error = ""
         busy = false
@@ -135,12 +90,6 @@ class SignInModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun signOut() {
-        if (BuildConfig.TEST_PHONE) {
-            getApplication<Application>().phoneStore().edit {
-                remove(LOCAL_SESSION)
-                remove("label")
-            }
-        }
         val firebaseSession = auth?.currentUser != null
         if (firebaseSession) auth.signOut()
         editNumber()
@@ -177,12 +126,17 @@ class SignInModel(app: Application) : AndroidViewModel(app) {
             }
             val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
             val credential = manager.getCredential(activity, request).credential
+            if (credential !is CustomCredential ||
+                credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                error = "Choose a Google account to sign in."
+                return
+            }
             val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
             exchange(GoogleAuthProvider.getCredential(token, null))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: GetCredentialCancellationException) {
-            error = "Google returned without signing in. Choose an account to continue."
+            error = "Google sign-in was cancelled. Choose an account to continue."
         } catch (_: NoCredentialException) {
             error = "No eligible Google account found. Add an account in Android settings."
         } catch (e: Exception) {
@@ -197,11 +151,11 @@ class SignInModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun send(activity: Activity) {
-        if (BuildConfig.TEST_PHONE || busy) return
+        if (busy || session != null) return
         offerAlternate = false
         error = ""
         if (auth == null) return
-        if (!phone.matches(Regex("[6-9][0-9]{9}"))) {
+        if (!completeMobile(phone)) {
             error = "Enter a valid 10-digit Indian mobile number."
             return
         }
@@ -222,10 +176,16 @@ class SignInModel(app: Application) : AndroidViewModel(app) {
             override fun onVerificationCompleted(credential: PhoneAuthCredential) {
                 if (attempt == request && !exchanging) exchange(credential)
             }
+            override fun onCodeAutoRetrievalTimeOut(id: String) {
+                if (attempt != request || exchanging) return
+                requestPending = false
+                verification = id
+                busy = false
+            }
             override fun onVerificationFailed(e: FirebaseException) {
                 if (attempt != request || exchanging) return
-                busy = false
                 requestPending = false
+                busy = false
                 error = authMessage(e, "SMS request")
             }
         }
@@ -252,9 +212,8 @@ class SignInModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun verify() {
-        if (BuildConfig.TEST_PHONE) return
         val id = verification ?: return
-        if (busy) return
+        if (busy || session != null) return
         if (!completeOtp(code)) {
             error = "Enter all six digits."
             return
@@ -264,8 +223,9 @@ class SignInModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun exchange(credential: AuthCredential) {
-        if (exchanging) return
+        if (exchanging || session != null) return
         requestPending = false
+        attempt++
         exchanging = true
         busy = true
         viewModelScope.launch {
@@ -292,7 +252,7 @@ private fun authMessage(error: Exception, action: String): String {
     val detail = error.message.orEmpty().uppercase()
     val explanation = when {
         "BILLING_NOT_ENABLED" in detail || "BILLING" in code ->
-            "Firebase billing must be enabled for SMS delivery."
+            "SMS sign-in is unavailable on this plan. Please use Google sign-in."
         "SMS_REGION" in detail || "REGION" in code || "SMS NOT SENT TO THIS REGION" in detail ->
             "Firebase has blocked SMS delivery to this region."
         error is com.google.firebase.FirebaseNetworkException ->
@@ -310,7 +270,7 @@ private fun authMessage(error: Exception, action: String): String {
         code == "ERROR_USER_DISABLED" -> "This account is disabled."
         code == "ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL" ->
             "Use the original sign-in method for this account."
-        else -> "Please retry. If this continues, share the error code."
+        else -> "Please try again. If this continues, contact support."
     }
     return "$action failed. $explanation"
 }

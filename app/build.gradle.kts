@@ -12,30 +12,28 @@ android {
         applicationId = "in.saarthi.driver"
         minSdk = 26
         targetSdk = 37
-        versionCode = 16
-        versionName = "0.8.8"
-        buildConfigField("boolean", "TEST_PHONE", "false")
+        versionCode = 17
+        versionName = "0.9.0"
+    }
+    splits {
+        abi {
+            isEnable = providers.gradleProperty("splitApks").orNull == "true"
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            isUniversalApk = true
+        }
     }
     buildTypes {
-        val optimized = getByName("release") {
+        getByName("release") {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
-        create("internal") {
-            initWith(optimized)
-            matchingFallbacks += "release"
-            signingConfig = signingConfigs.getByName("debug")
-            buildConfigField("boolean", "TEST_PHONE", "true")
-            providers.gradleProperty("internalAbi").orNull?.let { abi ->
-                require(abi in setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64"))
-                ndk.abiFilters.add(abi)
-            }
-        }
     }
 }
+
 androidComponents {
-    onVariants(selector().withBuildType("internal")) { variant ->
+    onVariants(selector().withBuildType("release")) { variant ->
         variant.packaging.jniLibs.useLegacyPackaging.set(true)
     }
 }

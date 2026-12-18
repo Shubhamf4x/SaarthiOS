@@ -114,7 +114,9 @@ class ShiftTest {
         assertFalse(completeMobile("123456789"))
         assertFalse(completeMobile("12345678901"))
         assertFalse(completeMobile("123456789a"))
-        assertTrue(completeMobile("0123456789"))
+        assertFalse(completeMobile("0123456789"))
+        assertTrue(completeMobile("9876543210"))
+        assertTrue(completeMobile("6000000000"))
         assertEquals("0123456789", mobileDigits("01234567891234"))
         assertEquals("9876543210", mobileDigits("+91 98765-43210"))
     }
